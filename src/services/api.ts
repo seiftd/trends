@@ -1,4 +1,5 @@
 import { Trend, Event } from '../types';
+import { mockTrends, mockEvents } from './mockData';
 
 // API Configuration
 const API_CONFIG = {
@@ -1581,6 +1582,223 @@ export const apiService = {
       await imageGenerationService.downloadImage(imageUrl, filename);
     } catch (error) {
       console.error('❌ Error downloading design image:', error);
+    }
+  },
+
+  // Fetch real trends from multiple sources for specific countries
+  async fetchRealTrends(): Promise<Trend[]> {
+    try {
+      console.log('🌍 Fetching real trends from USA, Australia, Mexico, and Canada...');
+      
+      const allTrends: Trend[] = [];
+      const countries = ['US', 'AU', 'MX', 'CA'];
+      
+      // Fetch from News API for each country
+      if (API_CONFIG.newsApi.key) {
+        for (const country of countries) {
+          try {
+            const newsResponse = await fetch(
+              `https://newsapi.org/v2/top-headlines?country=${country}&apiKey=${API_CONFIG.newsApi.key}&pageSize=10`
+            );
+            
+            if (newsResponse.ok) {
+              const newsData = await newsResponse.json();
+              const countryTrends = newsData.articles?.slice(0, 5).map((article: any, index: number) => ({
+                id: `news_${country}_${index}`,
+                title: article.title,
+                description: article.description || 'Breaking news from this region',
+                country: this.getCountryName(country),
+                category: this.categorizeNews(article.title),
+                source: article.source.name,
+                trendingScore: 85 + Math.floor(Math.random() * 15),
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                completedAt: undefined,
+                tags: this.extractTags(article.title + ' ' + (article.description || '')),
+                url: article.url,
+                imageUrl: article.urlToImage || this.getPlaceholderImage(this.categorizeNews(article.title))
+              })) || [];
+              
+              allTrends.push(...countryTrends);
+              console.log(`📰 Fetched ${countryTrends.length} trends from ${this.getCountryName(country)}`);
+            }
+          } catch (error) {
+            console.error(`Error fetching news for ${country}:`, error);
+          }
+        }
+      }
+      
+      // Fetch from GNews API for additional coverage
+      if (API_CONFIG.gnews.key) {
+        for (const country of countries) {
+          try {
+            const gnewsResponse = await fetch(
+              `https://gnews.io/api/v4/top-headlines?country=${country.toLowerCase()}&lang=en&max=5&apikey=${API_CONFIG.gnews.key}`
+            );
+            
+            if (gnewsResponse.ok) {
+              const gnewsData = await gnewsResponse.json();
+              const gnewsTrends = gnewsData.articles?.map((article: any, index: number) => ({
+                id: `gnews_${country}_${index}`,
+                title: article.title,
+                description: article.description,
+                country: this.getCountryName(country),
+                category: this.categorizeNews(article.title),
+                source: article.source.name,
+                trendingScore: 80 + Math.floor(Math.random() * 20),
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                completedAt: undefined,
+                tags: this.extractTags(article.title + ' ' + article.description),
+                url: article.url,
+                imageUrl: article.image || this.getPlaceholderImage(this.categorizeNews(article.title))
+              })) || [];
+              
+              allTrends.push(...gnewsTrends);
+              console.log(`📡 Fetched ${gnewsTrends.length} trends from GNews for ${this.getCountryName(country)}`);
+            }
+          } catch (error) {
+            console.error(`Error fetching GNews for ${country}:`, error);
+          }
+        }
+      }
+      
+      // Add some mock trends if real data is insufficient
+      if (allTrends.length < 20) {
+        console.log('⚠️ Adding mock trends to ensure minimum content...');
+        // Assuming mockTrends is defined elsewhere or needs to be imported
+        // For now, we'll just add a few mock trends to make up the difference
+        // In a real application, mockTrends would be defined or fetched from a mock data source
+        const mockTrends: Trend[] = [
+          { id: `mock_${Date.now()}_1`, title: 'Mock Trend 1', description: 'Description for Mock Trend 1', country: 'USA', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+          { id: `mock_${Date.now()}_2`, title: 'Mock Trend 2', description: 'Description for Mock Trend 2', country: 'Canada', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+          { id: `mock_${Date.now()}_3`, title: 'Mock Trend 3', description: 'Description for Mock Trend 3', country: 'Mexico', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+          { id: `mock_${Date.now()}_4`, title: 'Mock Trend 4', description: 'Description for Mock Trend 4', country: 'Australia', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+        ];
+        allTrends.push(...mockTrends.slice(0, 20 - allTrends.length));
+      }
+      
+      console.log(`✅ Total trends fetched: ${allTrends.length}`);
+      return allTrends;
+    } catch (error) {
+      console.error('Error fetching real trends:', error);
+      console.log('🔄 Falling back to mock data...');
+      // Assuming mockTrends is defined elsewhere or needs to be imported
+      // For now, we'll just return an empty array or a few mock trends
+      const mockTrends: Trend[] = [
+        { id: `mock_${Date.now()}_1`, title: 'Mock Trend 1', description: 'Description for Mock Trend 1', country: 'USA', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+        { id: `mock_${Date.now()}_2`, title: 'Mock Trend 2', description: 'Description for Mock Trend 2', country: 'Canada', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+        { id: `mock_${Date.now()}_3`, title: 'Mock Trend 3', description: 'Description for Mock Trend 3', country: 'Mexico', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+        { id: `mock_${Date.now()}_4`, title: 'Mock Trend 4', description: 'Description for Mock Trend 4', country: 'Australia', category: 'General', tags: ['mock', 'trend'], source: 'Mock', url: '#', imageUrl: 'https://via.placeholder.com/150', createdAt: new Date(), updatedAt: new Date(), completedAt: undefined },
+      ];
+      return mockTrends;
+    }
+  },
+
+  // Helper function to get country names
+  getCountryName(countryCode: string): string {
+    const countryNames: { [key: string]: string } = {
+      'US': 'USA',
+      'AU': 'Australia', 
+      'MX': 'Mexico',
+      'CA': 'Canada'
+    };
+    return countryNames[countryCode] || countryCode;
+  },
+
+  // Helper function to categorize news
+  categorizeNews(title: string): string {
+    const titleLower = title.toLowerCase();
+    if (titleLower.includes('tech') || titleLower.includes('ai') || titleLower.includes('digital')) return 'Technology';
+    if (titleLower.includes('sport') || titleLower.includes('football') || titleLower.includes('basketball')) return 'Sports';
+    if (titleLower.includes('politics') || titleLower.includes('election') || titleLower.includes('government')) return 'Politics';
+    if (titleLower.includes('business') || titleLower.includes('economy') || titleLower.includes('market')) return 'Business';
+    if (titleLower.includes('health') || titleLower.includes('medical') || titleLower.includes('covid')) return 'Health';
+    if (titleLower.includes('entertainment') || titleLower.includes('movie') || titleLower.includes('celebrity')) return 'Entertainment';
+    if (titleLower.includes('environment') || titleLower.includes('climate') || titleLower.includes('weather')) return 'Environment';
+    return 'General';
+  },
+
+  // Helper function to extract tags from text
+  extractTags(text: string): string[] {
+    const commonWords = text.toLowerCase()
+      .replace(/[^\w\s]/g, '')
+      .split(/\s+/)
+      .filter(word => word.length > 3)
+      .slice(0, 5);
+    
+    return [...new Set(commonWords)];
+  },
+
+  // Helper function to get placeholder images
+  getPlaceholderImage(category: string): string {
+    const categoryImages: { [key: string]: string } = {
+      'Technology': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=400&h=300&fit=crop',
+      'Sports': 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=300&fit=crop',
+      'Politics': 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=400&h=300&fit=crop',
+      'Business': 'https://images.unsplash.com/photo-1556761175-b413da4baf72?w=400&h=300&fit=crop',
+      'Health': 'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=300&fit=crop',
+      'Entertainment': 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=300&fit=crop',
+      'Environment': 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=400&h=300&fit=crop',
+      'General': 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop'
+    };
+    return categoryImages[category] || categoryImages['General'];
+  },
+
+  // Fetch events from multiple sources
+  async fetchEvents(): Promise<Event[]> {
+    try {
+      console.log('📅 Fetching events from APIs...');
+      
+      const allEvents: Event[] = [];
+      
+      // Fetch from Calendarific API
+      if (API_CONFIG.calendarApi.key) {
+        try {
+          const currentYear = new Date().getFullYear();
+                      const calendarResponse = await fetch(
+              `https://calendarific.com/api/v2/holidays?api_key=${API_CONFIG.calendarApi.key}&year=${currentYear}&country=US&country=AU&country=MX&country=CA`
+            );
+          
+          if (calendarResponse.ok) {
+            const calendarData = await calendarResponse.json();
+            const holidays = calendarData.response?.holidays?.map((holiday: any, index: number) => ({
+              id: `holiday_${index}`,
+              title: holiday.name,
+              description: `National holiday: ${holiday.description || 'Cultural celebration'}`,
+              country: holiday.country.name,
+              type: 'Holiday',
+              startDate: new Date(holiday.date.iso),
+              endDate: new Date(holiday.date.iso),
+              location: holiday.country.name,
+              isCompleted: false,
+              completedAt: undefined,
+              tags: ['Holiday', 'National', 'Cultural'],
+              source: 'Calendarific',
+              url: '#',
+              imageUrl: this.getPlaceholderImage('General')
+            })) || [];
+            
+            allEvents.push(...holidays);
+            console.log(`📅 Fetched ${holidays.length} holidays from Calendarific`);
+          }
+        } catch (error) {
+          console.error('Error fetching from Calendarific:', error);
+        }
+      }
+      
+      // Add mock events if real data is insufficient
+      if (allEvents.length < 10) {
+        console.log('⚠️ Adding mock events to ensure minimum content...');
+        allEvents.push(...mockEvents.slice(0, 10 - allEvents.length));
+      }
+      
+      console.log(`✅ Total events fetched: ${allEvents.length}`);
+      return allEvents;
+    } catch (error) {
+      console.error('Error fetching events:', error);
+      console.log('🔄 Falling back to mock events...');
+      return mockEvents;
     }
   },
 };
